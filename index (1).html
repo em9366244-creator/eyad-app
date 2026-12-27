@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eyad Motor Service</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--road:#101820;--panel:#1b2733;--amber:#ffb000;--text:#eef3f7;--muted:#9fb0bf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--road);color:var(--text);font-family:Cairo,Tahoma,sans-serif;line-height:1.8}
+main{max-width:460px;margin:auto;padding:32px 20px;text-align:center}
+svg{width:110px;fill:none;stroke:var(--amber);stroke-width:5;stroke-linejoin:round;filter:drop-shadow(0 0 12px #ffb00099)}
+h1{font-weight:900;font-size:2.2rem;line-height:1.2;margin:12px 0 4px}
+p{color:var(--muted);margin:0}
+.btn{display:block;background:var(--amber);color:var(--road);font-weight:900;font-size:1.35rem;padding:16px;border-radius:40px;text-decoration:none;margin:28px 0 8px}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+section{background:var(--panel);border-radius:14px;padding:18px 22px;margin-top:20px;text-align:right}
+h2{font-size:1.15rem;margin:0 0 6px}
+ul,ol{margin:0;padding-right:20px}
+
+body{background:radial-gradient(ellipse at top,#14263a,#05090e 65%) fixed #05090e;min-height:100vh}
+main{position:relative;isolation:isolate}
+h1{font-family:'Cinzel',serif;letter-spacing:1px;background:linear-gradient(110deg,#a8782a,#fff0bd,#c9952f);-webkit-background-clip:text;background-clip:text;color:transparent}
+svg{stroke:#e3b857}
+.btn{background:linear-gradient(110deg,#b8862f,#ffe9a8,#c9952f);box-shadow:0 8px 30px #c9952f55}
+section{background:#ffffff0a;border:1px solid #e3b85755;box-shadow:0 12px 40px #0008;backdrop-filter:blur(6px)}
+h2{color:#f1d488}
+
+.btn{position:relative;overflow:hidden;color:#fff;text-shadow:0 1px 6px #000a;
+background:linear-gradient(180deg,#ffffff38,#ffffff0d 50%,#e3b85724);
+border:1px solid #ffffff66;
+backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);
+box-shadow:inset 0 2px 1px #ffffff80,inset 0 -8px 18px #e3b85740,0 12px 34px #0009;
+transition:transform .2s,box-shadow .2s}
+.btn::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;transform:skewX(-20deg);background:linear-gradient(90deg,transparent,#ffffff73,transparent);transition:left .6s}
+.btn:hover::after,.btn:active::after{left:120%}
+.btn:hover{transform:translateY(-3px);box-shadow:inset 0 2px 1px #fff9,inset 0 -8px 22px #e3b85770,0 16px 40px #c9952f55}
+.btn:active{transform:scale(.97)}
+main::before{content:"";position:absolute;z-index:-1;width:220px;height:220px;border-radius:50%;top:190px;left:calc(50% - 110px);background:radial-gradient(#e3b85766,transparent 70%)}
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 100 70" aria-hidden="true"><path d="M28 20h16v-9h-7V6h26v5h-8v9h17l8 10h8v-7h9v36h-9v-8h-8v14H42L30 53H18v-12H9v10H4V26h5v10h9V28h10z"/></svg>
+  <h1 dir="ltr">Eyad Motor Service</h1>
+  <p>لمبة المحرك نورت؟ اعرف السبب من موبايلك.</p>
+  <a class="btn" href="https://github.com/em9366244-creator/eyad-app/releases/download/v1.0/app-release.apk">تنزيل البرنامج</a>
+  <p>للأندرويد فقط</p>
+  <section>
+    <h2>البرنامج بيعمل إيه؟</h2>
+    <ul>
+      <li>يقرا ويمسح أكواد أعطال المحرك</li>
+      <li>يعرض جهد البطارية</li>
+      <li>يعرض حرارة مية المحرك</li>
+    </ul>
+  </section>
+  <section>
+    <h2>التشغيل</h2>
+    <ol>
+      <li>نزّل الملف وافتحه، ووافق على التثبيت.</li>
+      <li>ركّب قطعة OBD-II من نوع Bluetooth BLE.</li>
+      <li>افتح الكونتاكت ودوس «بحث واتصال».</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>
