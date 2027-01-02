@@ -1,28 +1,406 @@
-// pubspec.yaml:  flutter_blue_plus: 1.36.8
+// pubspec.yaml:
+// flutter_blue_plus: 1.36.8
+// url_launcher: ^6.3.0
+// shared_preferences: ^2.3.0
+
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+const String kContactPhone = '01010339230';
+const String kPrefActivated = 'ems_activated';
+const String kPrefDemoStartMs = 'ems_demo_start_ms';
+const Duration kDemoDuration = Duration(days: 3);
+
+const kCardDark = Color(0xFF161B22);
+const kBgDark = Color(0xFF0D1117);
+const kCardLight = Colors.white;
+const kBgLight = Color(0xFFF6F7F9);
+const kGreen = Color(0xFF10B981);
 
 void main() => runApp(const EyadMotorServiceApp());
 
-const kCard = Color(0xFF161B22);
-const kGreen = Color(0xFF10B981);
+Future<void> openWhatsAppPlan(String planName) async {
+  final msg = Uri.encodeComponent(
+    'السلام عليكم، مهتم بباقة ($planName) لتطبيق Eyad Motor Service.',
+  );
+  final uri = Uri.parse('https://wa.me/2$kContactPhone?text=$msg');
+  if (await canLaunchUrl(uri)) {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+}
 
-class EyadMotorServiceApp extends StatelessWidget {
+class EyadMotorServiceApp extends StatefulWidget {
   const EyadMotorServiceApp({super.key});
+  @override
+  State<EyadMotorServiceApp> createState() => _EyadMotorServiceAppState();
+}
+
+class _EyadMotorServiceAppState extends State<EyadMotorServiceApp> {
+  bool _isDark = true;
+
+  void _toggleTheme() => setState(() => _isDark = !_isDark);
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData.dark().copyWith(
-          scaffoldBackgroundColor: const Color(0xFF0D1117),
-          colorScheme: const ColorScheme.dark(primary: kGreen),
+  Widget build(BuildContext context) {
+    final theme = _isDark
+        ? ThemeData.dark().copyWith(
+            scaffoldBackgroundColor: kBgDark,
+            cardColor: kCardDark,
+            colorScheme: const ColorScheme.dark(primary: kGreen),
+          )
+        : ThemeData.light().copyWith(
+            scaffoldBackgroundColor: kBgLight,
+            cardColor: kCardLight,
+            colorScheme: const ColorScheme.light(primary: kGreen),
+          );
+
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: theme,
+      builder: (_, child) =>
+          Directionality(textDirection: TextDirection.rtl, child: child!),
+      home: EntryGate(
+        isDark: _isDark,
+        onToggleTheme: _toggleTheme,
+      ),
+    );
+  }
+}
+
+/// يحدد هل المستخدم مفعّل، أو ديمو ساري، أو يفتح شاشة الباقات
+class EntryGate extends StatefulWidget {
+  final bool isDark;
+  final VoidCallback onToggleTheme;
+  const EntryGate({
+    super.key,
+    required this.isDark,
+    required this.onToggleTheme,
+  });
+
+  @override
+  State<EntryGate> createState() => _EntryGateState();
+}
+
+class _EntryGateState extends State<EntryGate> {
+  bool _loading = true;
+  bool _activated = false;
+  bool _demoActive = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAccess();
+  }
+
+  Future<void> _checkAccess() async {
+    final prefs = await SharedPreferences.getInstance();
+    final activated = prefs.getBool(kPrefActivated) ?? false;
+    final startMs = prefs.getInt(kPrefDemoStartMs);
+    var demoActive = false;
+    if (startMs != null) {
+      final elapsed = DateTime.now().millisecondsSinceEpoch - startMs;
+      demoActive = elapsed >= 0 && elapsed < kDemoDuration.inMilliseconds;
+    }
+    if (!mounted) return;
+    setState(() {
+      _activated = activated;
+      _demoActive = demoActive;
+      _loading = false;
+    });
+  }
+
+  void _goHome() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => HomePage(
+          isDark: widget.isDark,
+          onToggleTheme: widget.onToggleTheme,
         ),
-        builder: (_, child) =>
-            Directionality(textDirection: TextDirection.rtl, child: child!),
-        home: const HomePage(),
+      ),
+    );
+  }
+
+  void _openGuide({required bool isDemo}) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => UsageGuideScreen(
+          isDemo: isDemo,
+          isDark: widget.isDark,
+          onToggleTheme: widget.onToggleTheme,
+          onContinue: _goHome,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startDemo() async {
+    final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getInt(kPrefDemoStartMs);
+    if (existing == null) {
+      await prefs.setInt(
+        kPrefDemoStartMs,
+        DateTime.now().millisecondsSinceEpoch,
       );
+    } else {
+      final elapsed = DateTime.now().millisecondsSinceEpoch - existing;
+      if (elapsed >= kDemoDuration.inMilliseconds) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('انتهت فترة الديمو (3 أيام). اختر باقة للتفعيل.'),
+          ),
+        );
+        return;
+      }
+    }
+    _openGuide(isDemo: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    // مفعّل بالفعل -> شاشة الشرح والقطعة مباشرة (بدون ديمو)
+    if (_activated) {
+      return UsageGuideScreen(
+        isDemo: false,
+        isDark: widget.isDark,
+        onToggleTheme: widget.onToggleTheme,
+        onContinue: _goHome,
+      );
+    }
+    // ديمو ساري بالفعل -> يدخل مباشرة أو يقدر يراجع الشرح
+    if (_demoActive) {
+      return UsageGuideScreen(
+        isDemo: true,
+        isDark: widget.isDark,
+        onToggleTheme: widget.onToggleTheme,
+        onContinue: _goHome,
+      );
+    }
+    // غير مفعّل -> شاشة الباقات + الديمو
+    return PlansScreen(
+      isDark: widget.isDark,
+      onToggleTheme: widget.onToggleTheme,
+      onStartDemo: _startDemo,
+    );
+  }
+}
+
+class PlansScreen extends StatelessWidget {
+  final bool isDark;
+  final VoidCallback onToggleTheme;
+  final VoidCallback onStartDemo;
+
+  const PlansScreen({
+    super.key,
+    required this.isDark,
+    required this.onToggleTheme,
+    required this.onStartDemo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Eyad Motor Service'),
+        actions: [
+          IconButton(
+            tooltip: isDark ? 'الوضع الفاتح' : 'الوضع الداكن',
+            icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+            onPressed: onToggleTheme,
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'تحب تشترك في باقة؟',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'اختار الباقة المناسبة ليك أو لشركتك، أو جرّب الديمو لمدة 3 أيام.',
+          ),
+          const SizedBox(height: 16),
+          _PlanTile(
+            title: 'الباقة الشهرية',
+            price: '1,000 ج / شهر',
+            subtitle: 'تشغيل شهري لفحص السيارات وقراءة الأعطال.',
+            cta: 'اشتراك شهري (واتساب)',
+            onTap: () => openWhatsAppPlan('شهري - 1000 ج'),
+          ),
+          _PlanTile(
+            title: 'الباقة السنوية',
+            price: '8,000 ج / سنة',
+            subtitle: 'توفير سنوي للورش والفرق المستمرة (بدل 12,000 ج).',
+            cta: 'اشتراك سنوي (واتساب)',
+            onTap: () => openWhatsAppPlan('سنوي - 8000 ج'),
+          ),
+          _PlanTile(
+            title: 'باقة الشركات (White-label)',
+            price: 'تواصل معنا',
+            subtitle: 'نسخة باسم ولوجو وألوان شركتك + دعم مخصص.',
+            cta: 'تواصل معنا ($kContactPhone)',
+            highlight: true,
+            onTap: () => openWhatsAppPlan('شركات / White-label'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            onPressed: onStartDemo,
+            icon: const Icon(Icons.play_circle_outline),
+            label: const Text(
+              'جرّب الديمو لمدة 3 أيام',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanTile extends StatelessWidget {
+  final String title, price, subtitle, cta;
+  final bool highlight;
+  final VoidCallback onTap;
+
+  const _PlanTile({
+    required this.title,
+    required this.price,
+    required this.subtitle,
+    required this.cta,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: highlight ? kGreen : Colors.grey.withValues(alpha: 0.3),
+          width: highlight ? 1.8 : 1,
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(price, style: TextStyle(fontWeight: FontWeight.bold, color: highlight ? kGreen : null)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(subtitle),
+            const SizedBox(height: 10),
+            ElevatedButton(onPressed: onTap, child: Text(cta)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class UsageGuideScreen extends StatelessWidget {
+  final bool isDemo;
+  final bool isDark;
+  final VoidCallback onToggleTheme;
+  final VoidCallback onContinue;
+
+  const UsageGuideScreen({
+    super.key,
+    required this.isDemo,
+    required this.isDark,
+    required this.onToggleTheme,
+    required this.onContinue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isDemo ? 'دليل الديمو (3 أيام) / Demo Guide' : 'دليل الاستخدام / Guide'),
+        actions: [
+          IconButton(
+            tooltip: isDark ? 'الوضع الفاتح' : 'الوضع الداكن',
+            icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+            onPressed: onToggleTheme,
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('كيفية الاستخدام والقطعة المطلوبة (عربي)',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  SizedBox(height: 8),
+                  Text(
+                    'القطعة المطلوبة: دونجل OBD2 بلوتوث BLE (مثل OEGY-101 أو ELM327 BLE).\n'
+                    '1. ركّب القطعة في منفذ OBD2 أسفل الطبلون.\n'
+                    '2. افتح الكونتاكت (ON).\n'
+                    '3. فعّل البلوتوث والموقع ثم اضغط "بحث واتصال".',
+                    style: TextStyle(height: 1.6),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: const Card(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('How to Use & Required Hardware (English)',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                    SizedBox(height: 8),
+                    Text(
+                      'Required Hardware: OBD2 Bluetooth BLE dongle (e.g., OEGY-101 / ELM327 BLE).\n'
+                      '1. Plug the dongle into the OBD2 port under the dash.\n'
+                      '2. Turn ignition to ON.\n'
+                      '3. Enable Bluetooth & Location, then tap "بحث واتصال".',
+                      style: TextStyle(height: 1.6),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+            onPressed: onContinue,
+            child: Text(isDemo ? 'بدء الديمو / Start Demo' : 'دخول التطبيق / Enter App'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 const kDtc = {
@@ -33,7 +411,13 @@ const kDtc = {
 };
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final bool isDark;
+  final VoidCallback onToggleTheme;
+  const HomePage({
+    super.key,
+    required this.isDark,
+    required this.onToggleTheme,
+  });
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -56,7 +440,6 @@ class _HomePageState extends State<HomePage> {
     if (mounted) setState(() => status = s);
   }
 
-  // يمنع تنفيذ عمليتين في نفس الوقت ويعرض أي خطأ
   Future<void> run(Future<void> Function() job) async {
     if (busy) return;
     setState(() => busy = true);
@@ -85,7 +468,6 @@ class _HomePageState extends State<HomePage> {
         if (!await turnOnBluetooth() || !mounted) return;
         final d = await showModalBottomSheet<BluetoothDevice>(
           context: context,
-          backgroundColor: kCard,
           isScrollControlled: true,
           builder: (_) => const DevicesSheet(),
         );
@@ -130,7 +512,7 @@ class _HomePageState extends State<HomePage> {
     for (final c in ['ATE0', 'ATL0', 'ATH0', 'ATSP0']) {
       await send(c);
     }
-    final hello = await send('0100', seconds: 12); // البحث عن البروتوكول
+    final hello = await send('0100', seconds: 12);
     if (!hello.replaceAll(' ', '').contains('4100')) {
       say('القطعة متصلة لكن العربية لا ترد — افتح الكونتاكت');
       return;
@@ -147,8 +529,10 @@ class _HomePageState extends State<HomePage> {
     buffer.clear();
     final done = pending = Completer<String>();
     await c.write('$cmd\r'.codeUnits, withoutResponse: !c.properties.write);
-    final reply = await done.future.timeout(Duration(seconds: seconds),
-        onTimeout: () => 'TIMEOUT');
+    final reply = await done.future.timeout(
+      Duration(seconds: seconds),
+      onTimeout: () => 'TIMEOUT',
+    );
     final clean = reply.replaceAll('>', '').replaceAll('\u0000', '').toUpperCase();
     if (mounted) setState(() => log = '$cmd => ${clean.replaceAll('\r', ' ').trim()}');
     return clean;
@@ -165,7 +549,6 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  // يرجع null لو الرد ليس رد أعطال صحيح
   List<String>? parseDtcs(String raw) {
     final messages = <String>[];
     var multi = '';
@@ -259,12 +642,13 @@ class _HomePageState extends State<HomePage> {
 
   Widget gauge(String title, String value) => Expanded(
         child: Card(
-          color: kCard,
           child: ListTile(
             title: Text(title),
-            subtitle: Text(value,
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(fontSize: 22, color: kGreen)),
+            subtitle: Text(
+              value,
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(fontSize: 22, color: kGreen),
+            ),
           ),
         ),
       );
@@ -276,7 +660,16 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final ready = tx != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Eyad Motor Service')),
+      appBar: AppBar(
+        title: const Text('Eyad Motor Service'),
+        actions: [
+          IconButton(
+            tooltip: widget.isDark ? 'الوضع الفاتح' : 'الوضع الداكن',
+            icon: Icon(widget.isDark ? Icons.light_mode : Icons.dark_mode),
+            onPressed: widget.onToggleTheme,
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(14),
         children: [
@@ -291,10 +684,9 @@ class _HomePageState extends State<HomePage> {
           button('تحديث القراءات', ready ? () => run(readLive) : null),
           button('فحص الأعطال (03)', ready ? scan : null),
           button('مسح الأعطال (04)', ready ? clear : null),
-          Text(log, style: const TextStyle(fontSize: 12, color: Colors.white70)),
+          Text(log, style: const TextStyle(fontSize: 12)),
           for (final code in dtcs)
             Card(
-              color: kCard,
               child: ListTile(
                 title: Text(code),
                 subtitle: Text(kDtc[code] ?? 'راجع كتالوج السيارة'),
