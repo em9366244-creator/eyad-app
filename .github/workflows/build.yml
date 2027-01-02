@@ -26,6 +26,13 @@ jobs:
             sed -i "/<application/i <uses-permission android:name=\"android.permission.$p\"/>" AndroidManifest.xml
           done
           sed -i 's/BLUETOOTH_SCAN"/& android:usesPermissionFlags="neverForLocation"/' AndroidManifest.xml
+      - name: Icon
+        run: |
+          cp *.jpeg app/logo.jpeg
+          cd app
+          flutter pub add dev:flutter_launcher_icons
+          printf 'flutter_launcher_icons:\n  android: true\n  min_sdk_android: 21\n  image_path: logo.jpeg\n' > flutter_launcher_icons.yaml
+          dart run flutter_launcher_icons
       - name: Build
         run: cd app && flutter build apk --release
       - uses: actions/upload-artifact@v4
