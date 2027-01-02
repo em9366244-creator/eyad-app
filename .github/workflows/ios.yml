@@ -1,0 +1,32 @@
+name: Build iPhone
+on: [workflow_dispatch, push]
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Create project
+        run: |
+          flutter create --platforms ios --project-name eyad_motor app
+          cp main*.dart app/lib/main.dart
+          rm -rf app/test
+          cp *.jpeg app/logo.jpeg
+          cd app
+          flutter pub add flutter_blue_plus:1.36.8 shared_preferences:^2.3.0 url_launcher:^6.3.0 dev:flutter_launcher_icons
+          printf 'flutter_launcher_icons:\n  ios: true\n  remove_alpha_ios: true\n  image_path: logo.jpeg\n' > flutter_launcher_icons.yaml
+          dart run flutter_launcher_icons
+          /usr/libexec/PlistBuddy -c "Add :NSBluetoothAlwaysUsageDescription string 'Bluetooth is used to connect to the OBD-II adapter'" ios/Runner/Info.plist
+      - name: Build IPA
+        run: |
+          cd app
+          flutter build ios --release --no-codesign
+          mkdir Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -qr EyadMotor.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EyadMotor-iphone
+          path: app/EyadMotor.ipa
