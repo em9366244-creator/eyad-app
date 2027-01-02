@@ -18,7 +18,7 @@ jobs:
           cp main*.dart app/lib/main.dart
           rm -rf app/test
           cd app
-          flutter pub add flutter_blue_plus:1.36.8
+          flutter pub add flutter_blue_plus:1.36.8 shared_preferences:^2.3.0 url_launcher:^6.3.0
       - name: Permissions
         run: |
           cd app/android/app/src/main
